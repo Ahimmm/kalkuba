@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HitungCuan Tani</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap">
+<style>
+/* layout: pemandangan penuh di belakang, panel kaca di depan, konsultan di kanan bawah */
+:root{--panel:rgba(255,255,255,.9);--solid:#fff;--fg:#14233a;--muted:#4c5b73;--line:#cdd8e6;--accent:#0b6b4f;--on:#fff;--good:#0f7a37;--bad:#b3261e;--halo:rgba(6,20,45,.65)}
+:root[data-ui=dark]{--panel:rgba(15,24,48,.88);--solid:#131e3b;--fg:#eef3ff;--muted:#b4c0dc;--line:#33436b;--accent:#ffc861;--on:#2a1b00;--good:#6be39a;--bad:#ff9b92;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow-x:clip}
+body{font:15px/1.55 'Plus Jakarta Sans',system-ui,sans-serif;color:var(--fg);background:#17204f;min-height:100vh}
+canvas#sky,canvas#wind{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#sky{z-index:0}#wind{z-index:5}
+.wrap{position:relative;z-index:1;max-width:1000px;margin:auto;padding-block:12px 110px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3,.brand{font-family:'Baloo 2','Plus Jakarta Sans',system-ui,sans-serif;line-height:1.25;text-wrap:balance}
+a{color:inherit}
+button,input,select{font:inherit;color:var(--fg);background:var(--solid);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:0}
+input,select{width:100%}
+button{cursor:pointer;font-weight:600}
+button:hover{border-color:var(--accent)}
+.primary,button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.top,.panel,.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(8px)}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px}
+.brand{font-size:1.35rem;font-weight:800;text-decoration:none;margin-right:auto}
+.top select{width:auto;max-width:100%}
+.hero{color:#fff;text-align:center;padding:4vh 0 36vh;text-shadow:0 2px 12px var(--halo),0 0 3px var(--halo)}
+.clock{font:800 clamp(3.4rem,15vw,7rem)/1 'Baloo 2',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.hero h1{font-size:clamp(1.4rem,4.5vw,2.3rem);margin-top:6px}
+.preview{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:14px;font-weight:600}
+.preview input{width:min(320px,70vw);padding:0;accent-color:#ffc861;border:0;background:none}
+main{transition:opacity .3s,transform .3s}
+main.blow{opacity:0;transform:translateX(70px) skewX(-4deg)}
+.panel{padding:18px;margin-top:14px}
+.panel h2{font-size:1.3rem;margin-bottom:8px}
+.muted{color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:14px}
+.card{padding:18px;display:grid;gap:6px;justify-items:start}
+.card .ico{font-size:2.2rem}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;align-items:end}
+.line{padding:12px 0;border-bottom:1px dashed var(--line)}
+label{display:grid;gap:3px;font-size:.84rem;font-weight:600;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.stats b{display:block;font:700 1.45rem 'Baloo 2',system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.good{color:var(--good)}.bad{color:var(--bad)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:520px;font-variant-numeric:tabular-nums}
+th,td{padding:8px;text-align:left;border-bottom:1px solid var(--line)}
+tr.sel td{font-weight:700;color:var(--accent)}
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
+@media(min-width:760px){.team{grid-template-columns:repeat(4,1fr)}}
+.person{display:grid;gap:6px;justify-items:center;text-align:center}
+.photo{position:relative;width:104px;height:104px;border-radius:50%;border:3px solid var(--accent);overflow:hidden;cursor:pointer;display:grid;place-items:center;font-size:2.4rem;background:var(--solid)}
+.photo img{width:100%;height:100%;object-fit:cover}
+.photo input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.photo:focus-within{outline:3px solid var(--fg)}
+.person input[type=text]{text-align:center}
+.val{user-select:all;overflow-wrap:anywhere;font-weight:700}
+details{margin-top:8px}
+#fab{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;border-radius:999px;padding:13px 18px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#chat{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:20;width:min(380px,calc(100vw - 24px));height:min(540px,calc(100% - 110px));display:flex;flex-direction:column;background:var(--solid);border:1px solid var(--line);border-radius:20px;box-shadow:0 14px 46px rgba(0,0,0,.4);overflow:hidden}
+.chead{display:flex;gap:10px;align-items:center;padding:12px 14px;background:var(--accent);color:var(--on)}
+.chead div{margin-right:auto}.chead small{display:block;line-height:1.35}
+#chat[hidden]{display:none}
+#log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:88%;padding:9px 12px;border-radius:14px;border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--accent);color:var(--on)}
+#ask{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+@media(max-width:560px){.hero{padding:3vh 0 26vh}}
+@media(prefers-reduced-motion:reduce){main{transition:none}main.blow{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="wrap">
+<header class="top" id="top"></header>
+<section class="hero" id="hero"></section>
+<main></main>
+<footer class="panel" id="contact"></footer>
+</div>
+<canvas id="wind" aria-hidden="true"></canvas>
+<button id="fab" class="primary"></button>
+<aside id="chat" hidden></aside>
+<script>
+const KEYS=["tag", "dash", "search", "all", "open", "biz", "bizd", "farm", "farmd", "cbiz", "cfarm", "back", "note", "items", "item", "qty", "price", "cost", "addItem", "remove", "vars", "addVar", "vname", "amount", "type", "tMonth", "tUnit", "tPct", "tOnce", "loc", "locNote", "lCampus", "lCity", "lHome", "lMarket", "lVillage", "demand", "rent", "util", "wage", "other", "setup", "summary", "revenue", "cogs", "opex", "profit", "margin", "capital", "bep", "payback", "months", "never", "compare", "location", "area", "areaCost", "stock", "unitPrice", "totalCost", "totalRev", "export", "import", "reset", "confirm", "badFile", "lang", "zone", "zcn", "zus", "zeu", "preview", "now", "team", "teamNote", "name", "role", "contact", "copy", "copied", "unset", "consult", "hello", "ask", "send", "thinking", "offline", "online", "fail", "faq", "q1", "a1", "q2", "a2", "theme", "empty", "sample"];
+const I18N={"id":["Bahasa Indonesia","Isi angkanya, lihat peluang usahanya","Dashboard","Cari kalkulator","Semua","Buka","Perhitungan Usaha","Barang, biaya lain, dan simulasi lokasi","Hasil Panen","Estimasi profit satu musim tanam","Usaha","Pertanian","Kembali","Angka awal hanya contoh. Ganti dengan data Anda.","Barang yang dijual","Nama barang","Terjual per bulan","Harga jual","Modal per unit","Tambah barang","Hapus","Variabel lainnya","Tambah variabel","Nama variabel","Nilai","Jenis","Per bulan","Per unit terjual","% dari pendapatan","Sekali di awal","Simulasi lokasi usaha","Angka lokasi adalah contoh, bukan data pasar. Silakan ubah.","Dekat kampus","Pusat kota","Perumahan","Pasar tradisional","Desa","Faktor pembeli (1 = normal)","Sewa per bulan","Listrik dan air","Gaji","Biaya bulanan lain","Renovasi dan peralatan (sekali)","Ringkasan","Pendapatan per bulan","Modal barang","Biaya operasional","Profit per bulan","Margin","Modal yang disiapkan (awal + bulan pertama)","Pendapatan titik impas per bulan","Balik modal","bulan","Belum tercapai","Bandingkan lokasi","Lokasi","Luas lahan (hektar)","Biaya per hektar","Jumlah panen","Harga per satuan","Total biaya","Total pendapatan","Ekspor","Impor","Reset","Tekan lagi untuk reset","File tidak valid","Bahasa","Waktu dan tempat","Tiongkok","Amerika","Eropa","Coba jam lain","Jam asli","Tim pembuat","Ketuk foto untuk mengganti. Tersimpan di perangkat ini saja.","Nama","Peran","Hubungi kami","Salin","Tersalin","Belum diisi","Konsultan Tani","Halo! Saya Tani Ceria 🌱 Mau tanya apa soal pertanian hari ini?","Tulis pertanyaan pertanian","Kirim","Sedang berpikir…","Mode panduan: jawaban siap pakai, bukan AI.","Mode AI. Periksa kembali saran penting.","Belum bisa menjawab. Coba lagi.","Pertanyaan umum","Apakah gratis?","Ya, tanpa akun.","Apakah hasilnya pasti?","Tidak. Ini estimasi dari angka yang Anda isi.","Tema","Kalkulator tidak ditemukan","Produk contoh"],"en":["English","Enter your numbers, see your business potential","Dashboard","Search calculators","All","Open","Business Calculator","Items, other costs and location simulation","Harvest Estimate","Profit estimate for one planting season","Business","Farming","Back","Starting numbers are examples. Replace them with yours.","Items sold","Item name","Units sold per month","Selling price","Cost per unit","Add item","Remove","Other variables","Add variable","Variable name","Value","Type","Per month","Per unit sold","% of revenue","One-time","Location simulation","Location figures are examples, not market data. Edit them freely.","Near campus","City centre","Residential area","Traditional market","Village","Buyer factor (1 = normal)","Monthly rent","Electricity and water","Wages","Other monthly costs","Fit-out and equipment (one-time)","Summary","Monthly revenue","Cost of goods","Operating costs","Monthly profit","Margin","Capital to prepare (setup + first month)","Break-even revenue per month","Payback period","months","Not reached","Compare locations","Location","Land area (hectares)","Cost per hectare","Harvest amount","Price per unit","Total cost","Total revenue","Export","Import","Reset","Press again to reset","Invalid file","Language","Time and place","China","America","Europe","Try another hour","Real time","Creators","Tap a photo to change it. Saved on this device only.","Name","Role","Contact us","Copy","Copied","Not filled in yet","Farm Consultant","Hi! I am Tani Ceria 🌱 What would you like to ask about farming today?","Type your farming question","Send","Thinking…","Guide mode: prepared answers, not AI.","AI mode. Double-check important advice.","Could not answer. Please try again.","FAQ","Is it free?","Yes, no account needed.","Are the results certain?","No. They are estimates from your numbers.","Theme","No calculator found","Sample product"],"zh":["中文","输入数字，看清经营前景","首页","搜索计算器","全部","打开","经营计算器","商品、其他费用和选址模拟","收成估算","一个种植季的利润估算","经营","农业","返回","初始数字仅为示例，请换成您的数据。","销售商品","商品名称","月销量","售价","单位成本","添加商品","删除","其他变量","添加变量","变量名称","数值","类型","每月","每售出一件","营业额百分比","一次性","经营选址模拟","选址数字为示例，并非市场数据，可自行修改。","大学附近","市中心","住宅区","传统市场","乡村","客流系数（1 = 正常）","月租金","水电费","工资","其他月度费用","装修和设备（一次性）","汇总","月营业额","商品成本","运营费用","月利润","利润率","需准备资金（启动 + 首月）","每月盈亏平衡营业额","回本周期","个月","无法实现","选址对比","地点","土地面积（公顷）","每公顷成本","收成数量","单价","总成本","总收入","导出","导入","重置","再按一次即可重置","文件无效","语言","时间与地点","中国","美国","欧洲","预览其他时间","实时时间","制作团队","点击照片可更换，仅保存在本设备。","姓名","角色","联系我们","复制","已复制","尚未填写","农业顾问","你好！我是 Tani Ceria 🌱 今天想问什么农业问题？","输入农业问题","发送","思考中…","指南模式：预设答案，并非人工智能。","AI 模式。重要建议请再次核实。","暂时无法回答，请重试。","常见问题","免费吗？","免费，无需账号。","结果是确定的吗？","不是，仅根据您输入的数字估算。","主题","未找到计算器","示例商品"],"es":["Español","Escribe tus cifras y mira el potencial de tu negocio","Inicio","Buscar calculadoras","Todas","Abrir","Calculadora de negocio","Productos, otros costos y simulación de ubicación","Estimación de cosecha","Ganancia estimada de una temporada","Negocio","Agricultura","Volver","Las cifras iniciales son ejemplos. Cámbialas por las tuyas.","Productos en venta","Nombre del producto","Unidades vendidas al mes","Precio de venta","Costo por unidad","Añadir producto","Quitar","Otras variables","Añadir variable","Nombre de la variable","Valor","Tipo","Por mes","Por unidad vendida","% de los ingresos","Pago único","Simulación de ubicación","Las cifras de ubicación son ejemplos, no datos de mercado. Edítalas.","Cerca del campus","Centro de la ciudad","Zona residencial","Mercado tradicional","Pueblo","Factor de clientes (1 = normal)","Alquiler mensual","Luz y agua","Sueldos","Otros costos mensuales","Reforma y equipo (único)","Resumen","Ingresos mensuales","Costo de la mercancía","Costos operativos","Ganancia mensual","Margen","Capital necesario (inicio + primer mes)","Ingresos de equilibrio al mes","Recuperación de la inversión","meses","No se alcanza","Comparar ubicaciones","Ubicación","Superficie (hectáreas)","Costo por hectárea","Cantidad cosechada","Precio por unidad","Costo total","Ingreso total","Exportar","Importar","Reiniciar","Pulsa otra vez para reiniciar","Archivo no válido","Idioma","Hora y lugar","China","América","Europa","Probar otra hora","Hora real","Creadores","Toca una foto para cambiarla. Se guarda solo en este dispositivo.","Nombre","Función","Contáctanos","Copiar","Copiado","Aún sin completar","Asesor agrícola","¡Hola! Soy Tani Ceria 🌱 ¿Qué quieres preguntar hoy sobre agricultura?","Escribe tu pregunta agrícola","Enviar","Pensando…","Modo guía: respuestas preparadas, no es IA.","Modo IA. Verifica los consejos importantes.","No se pudo responder. Inténtalo de nuevo.","Preguntas frecuentes","¿Es gratis?","Sí, sin cuenta.","¿Los resultados son seguros?","No. Son estimaciones a partir de tus cifras.","Tema","No se encontraron calculadoras","Producto de ejemplo"],"ms":["Bahasa Melayu","Isi angka, lihat potensi perniagaan anda","Papan utama","Cari kalkulator","Semua","Buka","Kiraan Perniagaan","Barang, kos lain dan simulasi lokasi","Anggaran Tuaian","Anggaran untung satu musim tanaman","Perniagaan","Pertanian","Kembali","Angka permulaan hanyalah contoh. Gantikan dengan data anda.","Barang dijual","Nama barang","Unit terjual sebulan","Harga jual","Kos seunit","Tambah barang","Buang","Pemboleh ubah lain","Tambah pemboleh ubah","Nama pemboleh ubah","Nilai","Jenis","Sebulan","Setiap unit terjual","% daripada hasil","Sekali sahaja","Simulasi lokasi perniagaan","Angka lokasi ialah contoh, bukan data pasaran. Sila ubah.","Dekat kampus","Pusat bandar","Kawasan perumahan","Pasar tradisional","Kampung","Faktor pembeli (1 = biasa)","Sewa sebulan","Elektrik dan air","Gaji","Kos bulanan lain","Ubah suai dan peralatan (sekali)","Ringkasan","Hasil sebulan","Kos barang","Kos operasi","Untung sebulan","Margin","Modal perlu disediakan (awal + bulan pertama)","Hasil pulang modal sebulan","Tempoh pulang modal","bulan","Tidak tercapai","Banding lokasi","Lokasi","Keluasan tanah (hektar)","Kos sehektar","Jumlah tuaian","Harga seunit","Jumlah kos","Jumlah hasil","Eksport","Import","Set semula","Tekan sekali lagi untuk set semula","Fail tidak sah","Bahasa","Masa dan tempat","China","Amerika","Eropah","Cuba jam lain","Masa sebenar","Pembuat","Ketik gambar untuk menukar. Disimpan pada peranti ini sahaja.","Nama","Peranan","Hubungi kami","Salin","Disalin","Belum diisi","Perunding Tani","Hai! Saya Tani Ceria 🌱 Apa soalan pertanian anda hari ini?","Taip soalan pertanian","Hantar","Sedang berfikir…","Mod panduan: jawapan sedia ada, bukan AI.","Mod AI. Semak semula nasihat penting.","Tidak dapat menjawab. Cuba lagi.","Soalan lazim","Adakah percuma?","Ya, tanpa akaun.","Adakah keputusan pasti?","Tidak. Ia anggaran daripada angka anda.","Tema","Kalkulator tidak ditemui","Produk contoh"],"th":["ไทย","ใส่ตัวเลข แล้วดูโอกาสธุรกิจของคุณ","หน้าหลัก","ค้นหาเครื่องคำนวณ","ทั้งหมด","เปิด","คำนวณธุรกิจ","สินค้า ค่าใช้จ่ายอื่น และจำลองทำเล","ประเมินผลเก็บเกี่ยว","ประเมินกำไรหนึ่งฤดูปลูก","ธุรกิจ","เกษตร","กลับ","ตัวเลขเริ่มต้นเป็นเพียงตัวอย่าง โปรดใส่ข้อมูลของคุณ","สินค้าที่ขาย","ชื่อสินค้า","จำนวนขายต่อเดือน","ราคาขาย","ต้นทุนต่อหน่วย","เพิ่มสินค้า","ลบ","ตัวแปรอื่น","เพิ่มตัวแปร","ชื่อตัวแปร","ค่า","ประเภท","ต่อเดือน","ต่อหน่วยที่ขาย","% ของรายได้","ครั้งเดียว","จำลองทำเลธุรกิจ","ตัวเลขทำเลเป็นตัวอย่าง ไม่ใช่ข้อมูลตลาด แก้ไขได้","ใกล้มหาวิทยาลัย","ใจกลางเมือง","ย่านที่พักอาศัย","ตลาดสด","หมู่บ้าน","ตัวคูณลูกค้า (1 = ปกติ)","ค่าเช่าต่อเดือน","ค่าไฟและน้ำ","ค่าจ้าง","ค่าใช้จ่ายรายเดือนอื่น","ตกแต่งและอุปกรณ์ (ครั้งเดียว)","สรุป","รายได้ต่อเดือน","ต้นทุนสินค้า","ค่าดำเนินการ","กำไรต่อเดือน","อัตรากำไร","เงินทุนที่ต้องเตรียม (เริ่มต้น + เดือนแรก)","รายได้จุดคุ้มทุนต่อเดือน","ระยะคืนทุน","เดือน","ไม่ถึง","เปรียบเทียบทำเล","ทำเล","พื้นที่ (เฮกตาร์)","ต้นทุนต่อเฮกตาร์","ปริมาณผลผลิต","ราคาต่อหน่วย","ต้นทุนรวม","รายได้รวม","ส่งออก","นำเข้า","รีเซ็ต","กดอีกครั้งเพื่อรีเซ็ต","ไฟล์ไม่ถูกต้อง","ภาษา","เวลาและสถานที่","จีน","อเมริกา","ยุโรป","ลองเวลาอื่น","เวลาจริง","ผู้จัดทำ","แตะรูปเพื่อเปลี่ยน บันทึกในอุปกรณ์นี้เท่านั้น","ชื่อ","บทบาท","ติดต่อเรา","คัดลอก","คัดลอกแล้ว","ยังไม่ได้กรอก","ที่ปรึกษาการเกษตร","สวัสดี! ฉันคือ Tani Ceria 🌱 วันนี้อยากถามเรื่องเกษตรอะไร","พิมพ์คำถามเกษตร","ส่ง","กำลังคิด…","โหมดคู่มือ: คำตอบสำเร็จรูป ไม่ใช่ AI","โหมด AI โปรดตรวจสอบคำแนะนำสำคัญ","ตอบไม่ได้ ลองอีกครั้ง","คำถามที่พบบ่อย","ใช้ฟรีไหม","ฟรี ไม่ต้องมีบัญชี","ผลลัพธ์แน่นอนไหม","ไม่ เป็นการประเมินจากตัวเลขของคุณ","ธีม","ไม่พบเครื่องคำนวณ","สินค้าตัวอย่าง"],"vi":["Tiếng Việt","Nhập số liệu, xem tiềm năng kinh doanh","Trang chính","Tìm máy tính","Tất cả","Mở","Tính toán kinh doanh","Hàng hóa, chi phí khác và mô phỏng địa điểm","Ước tính thu hoạch","Ước tính lãi một vụ mùa","Kinh doanh","Nông nghiệp","Quay lại","Số ban đầu chỉ là ví dụ. Hãy thay bằng số của bạn.","Hàng bán","Tên hàng","Số bán mỗi tháng","Giá bán","Giá vốn mỗi đơn vị","Thêm hàng","Xóa","Biến số khác","Thêm biến số","Tên biến số","Giá trị","Loại","Mỗi tháng","Mỗi đơn vị bán","% doanh thu","Một lần","Mô phỏng địa điểm kinh doanh","Số liệu địa điểm là ví dụ, không phải dữ liệu thị trường. Có thể sửa.","Gần trường đại học","Trung tâm thành phố","Khu dân cư","Chợ truyền thống","Làng quê","Hệ số khách (1 = bình thường)","Tiền thuê mỗi tháng","Điện nước","Lương","Chi phí tháng khác","Sửa sang và thiết bị (một lần)","Tổng kết","Doanh thu tháng","Giá vốn hàng","Chi phí vận hành","Lãi tháng","Tỷ suất lãi","Vốn cần chuẩn bị (ban đầu + tháng đầu)","Doanh thu hòa vốn mỗi tháng","Thời gian hoàn vốn","tháng","Không đạt","So sánh địa điểm","Địa điểm","Diện tích (hecta)","Chi phí mỗi hecta","Sản lượng thu hoạch","Giá mỗi đơn vị","Tổng chi phí","Tổng doanh thu","Xuất","Nhập","Đặt lại","Nhấn lần nữa để đặt lại","Tệp không hợp lệ","Ngôn ngữ","Thời gian và địa điểm","Trung Quốc","Mỹ","Châu Âu","Xem giờ khác","Giờ thực","Người thực hiện","Chạm ảnh để đổi. Chỉ lưu trên thiết bị này.","Tên","Vai trò","Liên hệ","Sao chép","Đã sao chép","Chưa điền","Tư vấn nông nghiệp","Xin chào! Mình là Tani Ceria 🌱 Hôm nay bạn muốn hỏi gì về nông nghiệp?","Nhập câu hỏi nông nghiệp","Gửi","Đang suy nghĩ…","Chế độ hướng dẫn: câu trả lời soạn sẵn, không phải AI.","Chế độ AI. Hãy kiểm tra lại lời khuyên quan trọng.","Chưa trả lời được. Hãy thử lại.","Câu hỏi thường gặp","Có miễn phí không?","Có, không cần tài khoản.","Kết quả có chắc chắn không?","Không. Đây là ước tính từ số bạn nhập.","Giao diện","Không tìm thấy máy tính","Sản phẩm mẫu"],"fil":["Filipino","Ilagay ang mga numero at tingnan ang potensyal ng negosyo","Dashboard","Maghanap ng kalkulador","Lahat","Buksan","Kalkulador ng Negosyo","Paninda, ibang gastos at simulasyon ng lokasyon","Tantiya ng Ani","Tantiyang kita sa isang taniman","Negosyo","Pagsasaka","Bumalik","Halimbawa lang ang unang numero. Palitan ng sa iyo.","Mga paninda","Pangalan ng paninda","Nabebenta bawat buwan","Presyo ng benta","Puhunan bawat piraso","Magdagdag ng paninda","Alisin","Iba pang baryable","Magdagdag ng baryable","Pangalan ng baryable","Halaga","Uri","Bawat buwan","Bawat nabentang piraso","% ng kita sa benta","Isang beses","Simulasyon ng lokasyon","Halimbawa ang mga numero ng lokasyon, hindi datos ng merkado. Maaaring baguhin.","Malapit sa kampus","Sentro ng lungsod","Subdibisyon","Palengke","Baryo","Salik ng mamimili (1 = normal)","Upa bawat buwan","Kuryente at tubig","Sahod","Iba pang buwanang gastos","Pag-aayos at kagamitan (isang beses)","Buod","Buwanang benta","Puhunan sa paninda","Gastos sa operasyon","Buwanang tubo","Porsiyento ng tubo","Kapital na ihahanda (simula + unang buwan)","Bentang tabla bawat buwan","Panahon ng pagbawi ng puhunan","buwan","Hindi naaabot","Ihambing ang lokasyon","Lokasyon","Lawak ng lupa (ektarya)","Gastos bawat ektarya","Dami ng ani","Presyo bawat yunit","Kabuuang gastos","Kabuuang benta","I-export","I-import","I-reset","Pindutin muli para i-reset","Hindi wastong file","Wika","Oras at lugar","Tsina","Amerika","Europa","Subukan ang ibang oras","Totoong oras","Mga gumawa","Pindutin ang larawan para palitan. Sa device na ito lang naka-save.","Pangalan","Tungkulin","Kontakin kami","Kopyahin","Nakopya","Wala pang laman","Tagapayo sa Sakahan","Kumusta! Ako si Tani Ceria 🌱 Ano ang tanong mo sa pagsasaka ngayon?","I-type ang tanong sa pagsasaka","Ipadala","Nag-iisip…","Mode ng gabay: nakahandang sagot, hindi AI.","Mode na AI. Suriin muli ang mahahalagang payo.","Hindi makasagot. Subukan muli.","Mga madalas itanong","Libre ba ito?","Oo, walang account.","Tiyak ba ang resulta?","Hindi. Tantiya ito mula sa iyong numero.","Tema","Walang nahanap","Halimbawang produkto"],"my":["မြန်မာ","ကိန်းဂဏန်းထည့်ပြီး လုပ်ငန်းအလားအလာကို ကြည့်ပါ","ပင်မ","ဂဏန်းတွက်စက် ရှာရန်","အားလုံး","ဖွင့်ရန်","လုပ်ငန်းတွက်ချက်မှု","ကုန်ပစ္စည်း၊ အခြားစရိတ်နှင့် တည်နေရာ စမ်းသပ်ချက်","ရိတ်သိမ်းမှု ခန့်မှန်း","စိုက်ရာသီတစ်ခု၏ အမြတ်ခန့်မှန်း","လုပ်ငန်း","စိုက်ပျိုးရေး","နောက်သို့","အစဂဏန်းများသည် နမူနာဖြစ်သည်။ သင့်ဒေတာဖြင့် အစားထိုးပါ။","ရောင်းသည့်ပစ္စည်း","ပစ္စည်းအမည်","တစ်လ ရောင်းရမှု","ရောင်းဈေး","တစ်ခုချင်း အရင်း","ပစ္စည်းထည့်ရန်","ဖျက်ရန်","အခြားကိန်းရှင်များ","ကိန်းရှင်ထည့်ရန်","ကိန်းရှင်အမည်","တန်ဖိုး","အမျိုးအစား","လစဉ်","ရောင်းရသည့် တစ်ခုစီ","ဝင်ငွေ၏ %","တစ်ကြိမ်တည်း","လုပ်ငန်းတည်နေရာ စမ်းသပ်ချက်","တည်နေရာဂဏန်းများသည် နမူနာသာဖြစ်ပြီး ဈေးကွက်ဒေတာ မဟုတ်ပါ။ ပြင်နိုင်သည်။","တက္ကသိုလ်အနီး","မြို့လယ်","လူနေရပ်ကွက်","ရိုးရာဈေး","ကျေးရွာ","ဝယ်သူအချိုး (1 = ပုံမှန်)","လစဉ်ငှားခ","မီးနှင့်ရေ","လုပ်ခ","အခြားလစဉ်စရိတ်","ပြင်ဆင်ခနှင့် ကိရိယာ (တစ်ကြိမ်)","အကျဉ်းချုပ်","လစဉ်ဝင်ငွေ","ကုန်ပစ္စည်းအရင်း","လည်ပတ်စရိတ်","လစဉ်အမြတ်","အမြတ်နှုန်း","ပြင်ဆင်ရမည့် ငွေရင်း (အစ + ပထမလ)","အရင်းကြေ လစဉ်ဝင်ငွေ","အရင်းပြန်ရချိန်","လ","မရောက်နိုင်ပါ","တည်နေရာ နှိုင်းယှဉ်ရန်","တည်နေရာ","မြေဧရိယာ (ဟက်တာ)","တစ်ဟက်တာ စရိတ်","ရိတ်သိမ်းပမာဏ","တစ်ယူနစ်ဈေး","စရိတ်စုစုပေါင်း","ဝင်ငွေစုစုပေါင်း","ထုတ်ရန်","သွင်းရန်","ပြန်စရန်","ပြန်စရန် ထပ်နှိပ်ပါ","ဖိုင်မမှန်ပါ","ဘာသာစကား","အချိန်နှင့် နေရာ","တရုတ်","အမေရိက","ဥရောပ","အခြားအချိန် ကြည့်ရန်","လက်ရှိအချိန်","ဖန်တီးသူများ","ဓာတ်ပုံပြောင်းရန် နှိပ်ပါ။ ဤစက်တွင်သာ သိမ်းသည်။","အမည်","တာဝန်","ဆက်သွယ်ရန်","ကူးရန်","ကူးပြီး","မဖြည့်ရသေးပါ","စိုက်ပျိုးရေး အကြံပေး","မင်္ဂလာပါ! ကျွန်ုပ်သည် Tani Ceria ပါ 🌱 ယနေ့ စိုက်ပျိုးရေးအကြောင်း ဘာမေးချင်ပါသလဲ။","စိုက်ပျိုးရေး မေးခွန်းရိုက်ပါ","ပို့ရန်","စဉ်းစားနေသည်…","လမ်းညွှန်စနစ်: ကြိုပြင်ထားသော အဖြေ၊ AI မဟုတ်ပါ။","AI စနစ်။ အရေးကြီးအကြံကို ပြန်စစ်ပါ။","မဖြေနိုင်ပါ။ ထပ်ကြိုးစားပါ။","မေးလေ့ရှိသော မေးခွန်းများ","အခမဲ့လား။","ဟုတ်ကဲ့၊ အကောင့်မလိုပါ။","ရလဒ် သေချာပါသလား။","မသေချာပါ။ သင့်ဂဏန်းမှ ခန့်မှန်းချက်ဖြစ်သည်။","အသွင်","ဂဏန်းတွက်စက် မတွေ့ပါ","နမူနာ ကုန်ပစ္စည်း"],"km":["ខ្មែរ","បញ្ចូលតួលេខ ហើយមើលសក្តានុពលអាជីវកម្ម","ទំព័រដើម","ស្វែងរកម៉ាស៊ីនគិតលេខ","ទាំងអស់","បើក","គណនាអាជីវកម្ម","ទំនិញ ចំណាយផ្សេង និងសាកល្បងទីតាំង","ប៉ាន់ស្មានការប្រមូលផល","ប៉ាន់ស្មានចំណេញមួយរដូវដាំ","អាជីវកម្ម","កសិកម្ម","ត្រឡប់","តួលេខដំបូងជាឧទាហរណ៍។ សូមប្តូរជាទិន្នន័យរបស់អ្នក។","ទំនិញលក់","ឈ្មោះទំនិញ","ចំនួនលក់ក្នុងមួយខែ","តម្លៃលក់","ថ្លៃដើមក្នុងមួយឯកតា","បន្ថែមទំនិញ","លុប","អថេរផ្សេងទៀត","បន្ថែមអថេរ","ឈ្មោះអថេរ","តម្លៃ","ប្រភេទ","ក្នុងមួយខែ","ក្នុងមួយឯកតាលក់","% នៃចំណូល","ម្តងគត់","សាកល្បងទីតាំងអាជីវកម្ម","តួលេខទីតាំងជាឧទាហរណ៍ មិនមែនទិន្នន័យទីផ្សារ។ អាចកែបាន។","ជិតសាកលវិទ្យាល័យ","កណ្តាលក្រុង","តំបន់លំនៅឋាន","ផ្សារប្រពៃណី","ភូមិ","កត្តាអតិថិជន (1 = ធម្មតា)","ថ្លៃជួលក្នុងមួយខែ","ភ្លើង និងទឹក","ប្រាក់ឈ្នួល","ចំណាយប្រចាំខែផ្សេង","ជួសជុល និងឧបករណ៍ (ម្តងគត់)","សង្ខេប","ចំណូលប្រចាំខែ","ថ្លៃដើមទំនិញ","ចំណាយប្រតិបត្តិការ","ចំណេញប្រចាំខែ","អត្រាចំណេញ","ដើមទុនត្រូវរៀបចំ (ដំបូង + ខែទីមួយ)","ចំណូលរួចថ្លៃដើមក្នុងមួយខែ","រយៈពេលសងដើម","ខែ","មិនអាចសម្រេច","ប្រៀបធៀបទីតាំង","ទីតាំង","ផ្ទៃដី (ហិកតា)","ចំណាយក្នុងមួយហិកតា","បរិមាណប្រមូលផល","តម្លៃក្នុងមួយឯកតា","ចំណាយសរុប","ចំណូលសរុប","នាំចេញ","នាំចូល","កំណត់ឡើងវិញ","ចុចម្តងទៀតដើម្បីកំណត់ឡើងវិញ","ឯកសារមិនត្រឹមត្រូវ","ភាសា","ពេលវេលា និងទីកន្លែង","ចិន","អាមេរិក","អឺរ៉ុប","សាកម៉ោងផ្សេង","ម៉ោងពិត","អ្នកបង្កើត","ចុចរូបដើម្បីប្តូរ។ រក្សាទុកតែលើឧបករណ៍នេះ។","ឈ្មោះ","តួនាទី","ទាក់ទងយើង","ចម្លង","បានចម្លង","មិនទាន់បំពេញ","ទីប្រឹក្សាកសិកម្ម","សួស្តី! ខ្ញុំគឺ Tani Ceria 🌱 ថ្ងៃនេះចង់សួរអ្វីអំពីកសិកម្ម?","វាយសំណួរកសិកម្ម","ផ្ញើ","កំពុងគិត…","របៀបណែនាំ៖ ចម្លើយរៀបចំទុក មិនមែន AI។","របៀប AI។ សូមពិនិត្យដំបូន្មានសំខាន់ៗ។","មិនអាចឆ្លើយបាន។ សូមសាកម្តងទៀត។","សំណួរញឹកញាប់","ឥតគិតថ្លៃទេ?","បាទ មិនត្រូវការគណនី។","លទ្ធផលប្រាកដទេ?","ទេ។ វាជាការប៉ាន់ស្មានពីតួលេខរបស់អ្នក។","រូបរាង","រកមិនឃើញ","ផលិតផលគំរូ"],"lo":["ລາວ","ໃສ່ຕົວເລກ ແລ້ວເບິ່ງໂອກາດທຸລະກິດ","ໜ້າຫຼັກ","ຄົ້ນຫາເຄື່ອງຄິດໄລ່","ທັງໝົດ","ເປີດ","ຄິດໄລ່ທຸລະກິດ","ສິນຄ້າ ຄ່າໃຊ້ຈ່າຍອື່ນ ແລະ ຈຳລອງທີ່ຕັ້ງ","ປະເມີນຜົນເກັບກ່ຽວ","ປະເມີນກຳໄລໜຶ່ງລະດູປູກ","ທຸລະກິດ","ກະສິກຳ","ກັບຄືນ","ຕົວເລກເລີ່ມຕົ້ນເປັນຕົວຢ່າງ. ກະລຸນາປ່ຽນເປັນຂໍ້ມູນຂອງທ່ານ.","ສິນຄ້າທີ່ຂາຍ","ຊື່ສິນຄ້າ","ຈຳນວນຂາຍຕໍ່ເດືອນ","ລາຄາຂາຍ","ຕົ້ນທຶນຕໍ່ໜ່ວຍ","ເພີ່ມສິນຄ້າ","ລຶບ","ຕົວແປອື່ນ","ເພີ່ມຕົວແປ","ຊື່ຕົວແປ","ຄ່າ","ປະເພດ","ຕໍ່ເດືອນ","ຕໍ່ໜ່ວຍທີ່ຂາຍ","% ຂອງລາຍຮັບ","ຄັ້ງດຽວ","ຈຳລອງທີ່ຕັ້ງທຸລະກິດ","ຕົວເລກທີ່ຕັ້ງເປັນຕົວຢ່າງ ບໍ່ແມ່ນຂໍ້ມູນຕະຫຼາດ. ແກ້ໄຂໄດ້.","ໃກ້ມະຫາວິທະຍາໄລ","ໃຈກາງເມືອງ","ເຂດທີ່ຢູ່ອາໄສ","ຕະຫຼາດພື້ນເມືອງ","ໝູ່ບ້ານ","ຕົວຄູນລູກຄ້າ (1 = ປົກກະຕິ)","ຄ່າເຊົ່າຕໍ່ເດືອນ","ຄ່າໄຟ ແລະ ນ້ຳ","ຄ່າແຮງງານ","ຄ່າໃຊ້ຈ່າຍລາຍເດືອນອື່ນ","ຕົກແຕ່ງ ແລະ ອຸປະກອນ (ຄັ້ງດຽວ)","ສະຫຼຸບ","ລາຍຮັບຕໍ່ເດືອນ","ຕົ້ນທຶນສິນຄ້າ","ຄ່າດຳເນີນງານ","ກຳໄລຕໍ່ເດືອນ","ອັດຕາກຳໄລ","ທຶນທີ່ຕ້ອງກຽມ (ເລີ່ມຕົ້ນ + ເດືອນທຳອິດ)","ລາຍຮັບຄຸ້ມທຶນຕໍ່ເດືອນ","ໄລຍະຄືນທຶນ","ເດືອນ","ບໍ່ເຖິງ","ປຽບທຽບທີ່ຕັ້ງ","ທີ່ຕັ້ງ","ເນື້ອທີ່ (ເຮັກຕາ)","ຕົ້ນທຶນຕໍ່ເຮັກຕາ","ປະລິມານຜົນຜະລິດ","ລາຄາຕໍ່ໜ່ວຍ","ຕົ້ນທຶນລວມ","ລາຍຮັບລວມ","ສົ່ງອອກ","ນຳເຂົ້າ","ຣີເຊັດ","ກົດອີກຄັ້ງເພື່ອຣີເຊັດ","ໄຟລ໌ບໍ່ຖືກຕ້ອງ","ພາສາ","ເວລາ ແລະ ສະຖານທີ່","ຈີນ","ອາເມລິກາ","ເອີຣົບ","ລອງເວລາອື່ນ","ເວລາຈິງ","ຜູ້ສ້າງ","ແຕະຮູບເພື່ອປ່ຽນ. ບັນທຶກໃນອຸປະກອນນີ້ເທົ່ານັ້ນ.","ຊື່","ບົດບາດ","ຕິດຕໍ່ພວກເຮົາ","ສຳເນົາ","ສຳເນົາແລ້ວ","ຍັງບໍ່ໄດ້ຕື່ມ","ທີ່ປຶກສາກະສິກຳ","ສະບາຍດີ! ຂ້ອຍແມ່ນ Tani Ceria 🌱 ມື້ນີ້ຢາກຖາມຫຍັງເລື່ອງກະສິກຳ?","ພິມຄຳຖາມກະສິກຳ","ສົ່ງ","ກຳລັງຄິດ…","ໂໝດຄູ່ມື: ຄຳຕອບກຽມໄວ້ ບໍ່ແມ່ນ AI.","ໂໝດ AI. ກະລຸນາກວດຄຳແນະນຳສຳຄັນ.","ຕອບບໍ່ໄດ້. ລອງອີກຄັ້ງ.","ຄຳຖາມທີ່ພົບເລື້ອຍ","ຟຣີບໍ?","ຟຣີ ບໍ່ຕ້ອງມີບັນຊີ.","ຜົນແນ່ນອນບໍ?","ບໍ່. ເປັນການປະເມີນຈາກຕົວເລກຂອງທ່ານ.","ຮູບແບບ","ບໍ່ພົບເຄື່ອງຄິດໄລ່","ສິນຄ້າຕົວຢ່າງ"],"tet":["Tetun","Hatama númeru no haree potensiál negósiu","Pájina prinsipál","Buka kalkuladora","Hotu","Loke","Kálkulu Negósiu","Sasán, kustu seluk no simulasaun fatin","Estimativa Koleita","Estimativa lukru ba tempu kuda ida","Negósiu","Agrikultura","Fila","Númeru inisiál mak ezemplu de'it. Troka ho Ita-nia dadus.","Sasán atu fa'an","Naran sasán","Fa'an kada fulan","Presu fa'an","Kustu kada unidade","Aumenta sasán","Hasai","Variavel seluk","Aumenta variavel","Naran variavel","Valór","Tipu","Kada fulan","Kada unidade ne'ebé fa'an","% husi rendimentu","Dala ida de'it","Simulasaun fatin negósiu","Númeru fatin mak ezemplu, laós dadus merkadu. Bele muda.","Besik universidade","Sentru sidade","Área hela-fatin","Merkadu tradisionál","Suku","Fatór kliente (1 = normál)","Aluga kada fulan","Eletrisidade no bee","Saláriu","Kustu mensál seluk","Hadi'a no ekipamentu (dala ida)","Rezumu","Rendimentu fulan","Kustu sasán","Kustu operasaun","Lukru fulan","Marjen","Kapitál atu prepara (inísiu + fulan dahuluk)","Rendimentu atu taka kustu kada fulan","Tempu fila kapitál","fulan","La to'o","Kompara fatin","Fatin","Luan rai (ektare)","Kustu kada ektare","Kuantidade koleita","Presu kada unidade","Kustu totál","Rendimentu totál","Esporta","Importa","Hahú fali","Hanehan fali atu hahú fali","Arkivu la válidu","Lian","Tempu no fatin","Xina","Amérika","Europa","Koko oras seluk","Oras loloos","Ema ne'ebé halo","Hanehan foto atu troka. Rai iha aparellu ida-ne'e de'it.","Naran","Knaar","Kontaktu ami","Kopia","Kopia ona","Seidauk prienxe","Konsultór Agríkola","Olá! Ha'u Tani Ceria 🌱 Ohin Ita hakarak husu saida kona-ba agrikultura?","Hakerek pergunta agrikultura","Haruka","Hanoin hela…","Modu gia: resposta prontu, laós AI.","Modu AI. Verifika fali konsellu importante.","La bele hatán. Koko fali.","Pergunta baibain","Gratuitu ka?","Sin, la presiza konta.","Rezultadu serteza ka?","Lae. Ne'e estimativa husi Ita-nia númeru.","Tema","La hetan kalkuladora","Produtu ezemplu"]};
+/* ===== Latar: langit sesuai jam, matahari, bulan, bintang, komet, 4 tema, angin ===== */
+const Scene=(()=>{
+const bg=document.getElementById('sky'),fx=document.getElementById('wind');
+const c=bg.getContext('2d'),f=fx.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+let W=0,H=0,theme='id',hour=12,gust=0,wt=0,last=0,comets=[],nextComet=1,streaks=[];
+// jam, langit atas, langit tengah, kaki langit, bukit jauh, bukit dekat, bangunan, pohon, cahaya awan
+const KEYS=[
+[0,'#060b24','#0d1740','#1d2a5c','#1b2552','#0f1a38','#131c3d','#0b1b25','#26335f'],
+[4.5,'#0b1236','#1f2560','#4a3f7a','#2a2c60','#172346','#1c2449','#0f2229','#3b3d70'],
+[6,'#3d5aa8','#c77ea8','#ffc27a','#7a6fa8','#3f6a68','#6f5f86','#22524a','#ffd2b0'],
+[8,'#3b93e8','#7cc4f5','#d9f2ff','#77a9cf','#4f9e58','#e8dcc4','#23784a','#ffffff'],
+[12,'#1479dc','#54b1f2','#bfe9ff','#6aa6c9','#47a447','#f3e6cc','#1c7c3c','#ffffff'],
+[15,'#2d83d6','#79bced','#ffe9bd','#7a9fbe','#6a9f45','#f0d9b0','#2c7338','#fff4d8'],
+[17,'#40418f','#e0657a','#ffa94d','#80527f','#51603f','#a8667a','#26493a','#ff9f80'],
+[18.3,'#1e1f5c','#6b3f86','#e2677a','#46356d','#2a3a46','#51406e','#162c32','#b05f8c'],
+[19.5,'#0a1030','#17204f','#33336a','#222a5a','#121f3e','#171f44','#0c1e28','#2d3764'],
+[24,'#060b24','#0d1740','#1d2a5c','#1b2552','#0f1a38','#131c3d','#0b1b25','#26335f']];
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function palette(h){
+ let i=0;while(h>KEYS[i+1][0])i++;
+ const a=KEYS[i],b=KEYS[i+1],t=(h-a[0])/(b[0]-a[0]);
+ return a.slice(1).map((x,j)=>{const p=hex(x),q=hex(b[j+1]);return `rgb(${p.map((v,k)=>Math.round(v+(q[k]-v)*t))})`});
+}
+const rnd=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const night=()=>hour<5?1:hour<6.3?(6.3-hour)/1.3:hour<17.6?0:hour<19.4?(hour-17.6)/1.8:1;
+const poly=(p,fill)=>{c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=fill;c.fill()};
+const box=(x,y,w,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,w,h)};
+const circle=(x,y,r,fill)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=fill;c.fill()};
+function hill(base,amp,freq,seed,fill){
+ c.beginPath();c.moveTo(0,H);
+ for(let x=0;x<=W+12;x+=12)c.lineTo(x,base-amp*(.55*Math.sin(x*freq+seed)+.35*Math.sin(x*freq*2.3+seed*3)+.5));
+ c.lineTo(W,H);c.closePath();c.fillStyle=fill;c.fill();
+}
+function windows(x,y,w,h,seed,n){
+ const sx=Math.max(7,w/4),sy=11;
+ for(let i=0,px=x+4;px<x+w-5;px+=sx,i++)for(let j=0,py=y+7;py<y+h-8;py+=sy,j++){
+  const on=rnd(seed+i*13+j*7)>.45;
+  box(px,py,3.5,5,n>.3&&on?`rgba(255,214,120,${n})`:'rgba(255,255,255,.28)');
+ }
+}
+function cityID(p,n,base,u){
+ // gunung di kejauhan
+ poly([[W*.08,base],[W*.3,H*.43],[W*.34,H*.445],[W*.38,H*.43],[W*.64,base]],p[3]);
+ hill(H*.74,H*.08,.006,2,p[3]);
+ for(let i=0,x=-10;x<W;i++){
+  const w=(34+rnd(i)*40)*u,h=(50+rnd(i+9)*115)*u,y=base-h;
+  if(i%4===3){box(x+4,base-34*u,w,34*u,p[5]);poly([[x-6,base-34*u],[x+w*.28,base-50*u],[x+w*.42,base-70*u],[x+w*.62,base-70*u],[x+w*.76,base-50*u],[x+w+14,base-34*u]],'#9a4b3c')}
+  else{box(x,y,w,h,p[5]);box(x,y,w,4,'#c96f53');windows(x,y,w,h,i,n)}
+  x+=w+(16+rnd(i+3)*26)*u;
+ }
+}
+function cityCN(p,n,base,u){
+ // puncak karst menjulang
+ const peak=(x,w,h,col)=>{c.beginPath();c.moveTo(x-w,base);c.bezierCurveTo(x-w*.55,base-h*.35,x-w*.62,base-h,x,base-h);
+  c.bezierCurveTo(x+w*.5,base-h*1.02,x+w*.38,base-h*.4,x+w,base);c.fillStyle=col;c.fill()};
+ c.globalAlpha=.6;for(let i=0;i<9;i++)peak(i*W/8+rnd(i)*40,(35+rnd(i+1)*35)*u,H*(.24+rnd(i+2)*.22),p[3]);
+ c.globalAlpha=1;for(let i=0;i<6;i++)peak(i*W/5+40*u+rnd(i+5)*70,(30+rnd(i+6)*30)*u,H*(.14+rnd(i+7)*.18),p[3]);
+ const mist=c.createLinearGradient(0,base-110*u,0,base);mist.addColorStop(0,'rgba(220,235,245,0)');mist.addColorStop(1,`rgba(220,235,245,${.45-.33*n})`);
+ box(0,base-110*u,W,110*u,mist);
+ const roof=(x,y,w,h)=>{c.beginPath();c.moveTo(x-w/2-10*u,y);c.quadraticCurveTo(x-w*.2,y-h*.25,x,y-h);c.quadraticCurveTo(x+w*.2,y-h*.25,x+w/2+10*u,y);c.quadraticCurveTo(x,y-h*.18,x-w/2-10*u,y);c.fillStyle='#8f2f33';c.fill()};
+ for(let i=0,x=30*u;x<W;i++){
+  if(i%5===2){let y=base,w=56*u;for(let k=0;k<5;k++){box(x-w/2,y-24*u,w,24*u,p[5]);windows(x-w/2,y-24*u,w,24*u,i+k,n);roof(x,y-22*u,w+8*u,17*u);y-=31*u;w*=.84}box(x-1,y-14*u,2,22*u,'#d9a441');x+=105*u}
+  else{const w=(44+rnd(i)*26)*u,h=(28+rnd(i+2)*22)*u;box(x-w/2,base-h,w,h,p[5]);windows(x-w/2,base-h,w,h,i,n);roof(x,base-h+3,w,(28+rnd(i+4)*18)*u);circle(x-w/2,base-h+8*u,3.5*u,'#e5483b');x+=w+30*u}
+ }
+}
+function cityUS(p,n,base,u){
+ hill(H*.76,H*.05,.004,5,p[3]);
+ c.globalAlpha=.7;for(let i=0,x=0;x<W;i++){const w=(26+rnd(i+40)*30)*u,h=(90+rnd(i+41)*190)*u;box(x,base-h,w,h,p[3]);x+=w+6*u}c.globalAlpha=1;
+ for(let i=0,x=-8;x<W;i++){
+  const w=(34+rnd(i)*34)*u,h=(80+rnd(i+8)*170)*u,y=base-h;
+  box(x,y,w,h,p[5]);windows(x,y,w,h,i,n);box(x+w*.12,y,2,h,'rgba(120,210,255,.45)');
+  if(i%3===0){box(x+w*.22,y-18*u,w*.56,18*u,p[5]);box(x+w/2-1,y-52*u,2,34*u,p[5]);if(n>.3)circle(x+w/2,y-52*u,2.5,'#ff5a5a')}
+  else if(i%3===1)poly([[x,y],[x+w,y-24*u],[x+w,y]],p[5]);
+  x+=w+(10+rnd(i+2)*20)*u;
+ }
+}
+function cityEU(p,n,base,u){
+ hill(H*.73,H*.09,.005,8,p[3]);
+ for(let i=0,x=10;x<W;i++){
+  const k=i%6;
+  if(k===2){const w=100*u;box(x,base-60*u,w,60*u,p[5]);windows(x,base-60*u,w,60*u,i,n);
+   box(x+w*.25,base-80*u,w*.5,20*u,p[5]);c.beginPath();c.arc(x+w/2,base-80*u,w*.25,Math.PI,0);c.fillStyle='#4f8f86';c.fill();box(x+w/2-1.5,base-80*u-w*.25-18*u,3,18*u,'#d9b45a');x+=w+16*u}
+  else if(k===4){const w=34*u,h=150*u;box(x,base-h,w,h,p[5]);poly([[x-4,base-h],[x+w/2,base-h-62*u],[x+w+4,base-h]],'#5b6478');
+   circle(x+w/2,base-h+22*u,11*u,n>.3?'#ffe3a0':'#fffaf0');c.strokeStyle='#333';c.lineWidth=1.5;c.beginPath();c.moveTo(x+w/2,base-h+14*u);c.lineTo(x+w/2,base-h+22*u);c.lineTo(x+w/2+6*u,base-h+25*u);c.stroke();x+=w+18*u}
+  else{const w=(38+rnd(i)*20)*u,h=(48+rnd(i+1)*40)*u;box(x,base-h,w,h,p[5]);poly([[x-3,base-h],[x+w/2,base-h-26*u],[x+w+3,base-h]],i%2?'#a5543f':'#6d5a66');windows(x,base-h,w,h-14*u,i,n);
+   c.beginPath();c.arc(x+w/2,base-9*u,7*u,Math.PI,0);c.rect(x+w/2-7*u,base-9*u,14*u,9*u);c.fillStyle=n>.3?'#d9a24f':'#7a5b4a';c.fill();x+=w+7*u}
+ }
+}
+function tree(x,y,s,i,p){
+ const w=still.matches?0:Math.sin(wt*1.7+x*.015)*(.045+gust*.09)+gust*.3;
+ c.save();c.translate(x,y);
+ const top=s*38,dx=w*top;
+ c.strokeStyle='#5a3d2e';c.lineWidth=s*6;c.lineCap='round';c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(0,-top*.6,dx,-top);c.stroke();
+ c.translate(dx,-top);c.rotate(w*.8);
+ const pine=theme==='cn'?i%2===0:theme==='eu'&&i%3===0;
+ if(pine){for(let k=0;k<3;k++)poly([[-s*(22-k*5)+w*k*9,-k*s*14+s*8],[s*(22-k*5)+w*k*9,-k*s*14+s*8],[w*(k+1)*16,-k*s*14-s*22]],p[6])}
+ else{[[0,-8,19],[-15,3,14],[15,3,14],[-7,-20,12],[9,-18,13]].forEach(([a,b,r],k)=>circle(a*s+Math.sin(wt*3+k+i)*(1+gust*4)*(still.matches?0:1),b*s,r*s,p[6]));
+  circle(-6*s,-17*s,7*s,'rgba(255,255,220,.09)')}
+ c.restore();
+}
+function draw(dt){
+ const p=palette(hour),n=night(),u=Math.max(.65,Math.min(1.35,H/800));
+ const g=c.createLinearGradient(0,0,0,H*.8);g.addColorStop(0,p[0]);g.addColorStop(.55,p[1]);g.addColorStop(1,p[2]);box(0,0,W,H,g);
+ if(n>0){
+  for(let i=0;i<150;i++){const a=n*(.45+.55*Math.abs(Math.sin(wt*(.5+rnd(i)*1.5)+i)));circle(rnd(i+1)*W,rnd(i+2)*H*.62,.5+rnd(i+3)*1.3,`rgba(255,250,235,${a})`)}
+  nextComet-=dt;
+  if(n>.7&&nextComet<0&&!still.matches){comets.push({x:W*(.25+Math.random()*.85),y:H*(.03+Math.random()*.25),v:260+Math.random()*220,life:1});nextComet=1.5+Math.random()*3}
+  comets=comets.filter(m=>m.life>0);
+  comets.forEach(m=>{m.x-=m.v*dt;m.y+=m.v*dt*.42;m.life-=dt*.55;
+   const tl=c.createLinearGradient(m.x,m.y,m.x+110,m.y-46);tl.addColorStop(0,`rgba(255,255,255,${m.life*n})`);tl.addColorStop(1,'rgba(150,200,255,0)');
+   c.strokeStyle=tl;c.lineWidth=2.4;c.beginPath();c.moveTo(m.x,m.y);c.lineTo(m.x+110,m.y-46);c.stroke();circle(m.x,m.y,2.4,`rgba(255,255,255,${m.life*n})`)});
+ }
+ // matahari terbit 06.00, terbenam sekitar 18.15
+ if(hour>5.6&&hour<18.4){
+  const t=(hour-5.6)/12.8,x=W*(.08+.84*t),y=H*.66-Math.sin(Math.PI*t)*H*.53,low=1-Math.sin(Math.PI*t),r=(26+low*18)*u;
+  const col=low>.6?'#ff8a3d':low>.35?'#ffc04d':'#fff0a8';
+  const gl=c.createRadialGradient(x,y,r*.5,x,y,r*5);gl.addColorStop(0,low>.5?'rgba(255,140,70,.65)':'rgba(255,240,170,.55)');gl.addColorStop(1,'rgba(255,200,120,0)');
+  circle(x,y,r*5,gl);circle(x,y,r,col);
+ }else{
+  const t=((hour-18.4+24)%24)/11.2,x=W*(.08+.84*t),y=H*.55-Math.sin(Math.PI*Math.min(1,t))*H*.4;
+  circle(x,y,48*u,'rgba(220,230,255,.12)');circle(x,y,22*u,'#f1f1dc');circle(x+9*u,y-6*u,19*u,p[0]);
+ }
+ for(let i=0;i<5;i++){const x=((rnd(i+70)*(W+300)+wt*(7+i*2))%(W+300))-150,y=H*(.08+rnd(i+80)*.28);c.globalAlpha=.75;
+  [[0,0,22],[24,-9,27],[52,0,20],[26,6,24]].forEach(([a,b,r])=>circle(x+a*u,y+b*u,r*u*(.7+rnd(i)*.5),p[7]));c.globalAlpha=1}
+ const base=H*.86;
+ ({id:cityID,cn:cityCN,us:cityUS,eu:cityEU})[theme](p,n,base,u);
+ hill(H*.89,H*.05,.007,4,p[4]);
+ for(let i=0,x=10;x<W+30;i++){tree(x,H*(.875+rnd(i+20)*.05),(.65+rnd(i+30)*.55)*u,i,p);x+=(48+rnd(i+50)*62)*u}
+ hill(H*.97,H*.035,.009,9,p[6]);
+}
+function drawWind(dt){
+ f.clearRect(0,0,W,H);
+ if(still.matches)return;
+ const strong=gust>.04;
+ if(streaks.length<(strong?70:7)&&Math.random()<(strong?1:.03))for(let k=0;k<(strong?6:1);k++)
+  streaks.push({x:-250*Math.random()-40,y:Math.random()*H,l:60+Math.random()*160,v:(strong?1100:230)+Math.random()*400,leaf:Math.random()<.35,a:Math.random()*6});
+ streaks=streaks.filter(s=>s.x<W+60);
+ streaks.forEach(s=>{s.x+=s.v*(1+gust)*dt;s.a+=dt*8;const y=s.y+Math.sin(s.a*.6)*14;
+  if(s.leaf){f.save();f.translate(s.x,y);f.rotate(s.a);f.beginPath();f.ellipse(0,0,7,3.2,0,0,7);f.fillStyle=theme==='eu'?'#e39a3c':theme==='cn'?'#f29bb2':'#74b84a';f.fill();f.restore()}
+  else{f.strokeStyle=`rgba(255,255,255,${.2+gust*.5})`;f.lineWidth=1+gust*1.6;f.beginPath();f.moveTo(s.x-s.l,y+8);f.quadraticCurveTo(s.x-s.l/2,y-10,s.x,y);f.stroke()}});
+}
+function frame(ts){
+ requestAnimationFrame(frame);
+ const dt=Math.min(.08,(ts-last)/1000||.016);if(dt<.03)return;last=ts;
+ if(!still.matches)wt+=dt*(1+gust*2);
+ gust=Math.max(0,gust-dt*.75);
+ draw(dt);drawWind(dt);
+}
+function size(){
+ const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;
+ [bg,fx].forEach(e=>{e.width=W*d;e.height=H*d;e.getContext('2d').setTransform(d,0,0,d,0,0)});draw(0);
+}
+addEventListener('resize',size);
+return {start(){size();requestAnimationFrame(frame)},set(t,h){theme=t;hour=h},gust(v=1){if(!still.matches)gust=Math.max(gust,v)},night:()=>night()};
+})();
+/* ====== PENGATURAN: ubah bagian ini ====== */
+const CONFIG={
+ whatsapp:'', // format 62812xxxxxxx tanpa +
+ email:'',    // contoh nama@domain.com
+ // photo boleh diisi nama file (mis. 'foto1.jpg') atau data:URL agar tampil ke semua pengunjung
+ team:[{name:'Ahim Oka Dhira',role:'',photo:''},{name:'',role:'',photo:''},{name:'',role:'',photo:''},{name:'',role:'',photo:''}]
+};
+// Semua angka lokasi di bawah adalah ASUMSI CONTOH, bukan data pasar.
+const PRESETS={
+ lCampus:{demand:1.2,rent:1500000,util:400000,wage:1800000,other:200000,setup:5000000},
+ lCity:{demand:1.5,rent:4000000,util:700000,wage:2500000,other:400000,setup:9000000},
+ lHome:{demand:.9,rent:900000,util:300000,wage:1500000,other:150000,setup:3500000},
+ lMarket:{demand:1.3,rent:1800000,util:350000,wage:1600000,other:350000,setup:4000000},
+ lVillage:{demand:.65,rent:400000,util:200000,wage:1000000,other:100000,setup:2000000}
+};
+const ZONES={wib:['Asia/Jakarta','id','WIB'],wita:['Asia/Makassar','id','WITA'],wit:['Asia/Jayapura','id','WIT'],
+ cn:['Asia/Shanghai','cn','zcn'],us:['America/New_York','us','zus'],eu:['Europe/Paris','eu','zeu']};
+const LOCALE={id:'id-ID',en:'en-GB',zh:'zh-CN',es:'es-ES',ms:'ms-MY',th:'th-TH',vi:'vi-VN',fil:'fil-PH',my:'my-MM',km:'km-KH',lo:'lo-LA',tet:'pt-TL'};
+
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('hc2:'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('hc2:'+k,JSON.stringify(v))}catch{}}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
+const num=v=>Math.max(0,Number(v)||0);
+let lang=store.get('lang','id');if(!I18N[lang])lang='id';
+let zone=store.get('zone','wib');if(!ZONES[zone])zone='wib';
+let uiMode=store.get('ui','auto'),preview=null,view='',query='',cat='all';
+const t=k=>I18N[lang][KEYS.indexOf(k)+1];
+const money=n=>(n<0?'-':'')+'Rp '+Math.abs(Math.round(n)).toLocaleString(LOCALE[lang]);
+
+/* ---- data kalkulator ---- */
+const blankBiz=()=>({loc:'lCampus',items:[{name:t('sample'),qty:600,price:12000,cost:6000}],vars:[],places:structuredClone(PRESETS)});
+const blankFarm=()=>({area:1,areaCost:'',rows:[{name:'',stock:'',price:''}]});
+function clean(kind,d){
+ const b=kind==='biz'?blankBiz():blankFarm();
+ if(!d||typeof d!=='object')return b;
+ const obj=x=>x&&typeof x==='object';
+ if(kind==='biz'){
+  if(Array.isArray(d.items))b.items=d.items.filter(obj);
+  if(Array.isArray(d.vars))b.vars=d.vars.filter(obj);
+  if(PRESETS[d.loc])b.loc=d.loc;
+  for(const k in PRESETS)Object.assign(b.places[k],d.places?.[k]);
+ }else{if(Array.isArray(d.rows))b.rows=d.rows.filter(obj);b.area=d.area??1;b.areaCost=d.areaCost??''}
+ return b;
+}
+let S;
+function simulate(s,key){
+ const p=s.places[key];let units=0,revenue=0,cogs=0;
+ s.items.forEach(i=>{const q=num(i.qty)*num(p.demand);units+=q;revenue+=q*num(i.price);cogs+=q*num(i.cost)});
+ let perUnit=0,pct=0,monthly=0,once=0;
+ s.vars.forEach(v=>{const a=num(v.amount);if(v.type==='tUnit')perUnit+=a;else if(v.type==='tPct')pct+=a;else if(v.type==='tOnce')once+=a;else monthly+=a});
+ const variable=perUnit*units+pct/100*revenue,fixed=num(p.rent)+num(p.util)+num(p.wage)+num(p.other)+monthly;
+ const opex=variable+fixed,profit=revenue-cogs-opex,invest=num(p.setup)+once;
+ const ratio=revenue?(cogs+variable)/revenue:1;
+ return {revenue,cogs,opex,profit,margin:revenue?profit/revenue*100:0,capital:invest+cogs+opex,
+  bep:ratio<1?fixed/(1-ratio):null,payback:profit>0?invest/profit:null};
+}
+
+/* ---- waktu & latar ---- */
+function zoneHour(){
+ if(preview!==null)return preview;
+ const p=new Intl.DateTimeFormat('en-GB',{timeZone:ZONES[zone][0],hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+ const g=k=>Number(p.find(x=>x.type===k).value);return g('hour')+g('minute')/60;
+}
+const zoneName=k=>k.startsWith('w')?ZONES[k][2]+' (Indonesia)':t(ZONES[k][2]);
+function tick(){
+ const h=zoneHour();Scene.set(ZONES[zone][1],h);
+ document.documentElement.dataset.ui=uiMode==='auto'?(h>=6&&h<16.5?'light':'dark'):uiMode;
+ const hh=Math.floor(h),mm=Math.round((h-hh)*60);
+ if($('#clock')){$('#clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');$('#zlabel').textContent=zoneName(zone);$('#slide').value=h;$('#real').setAttribute('aria-pressed',preview===null)}
+}
+
+/* ---- transisi angin ---- */
+let swapTimer;
+function blow(fn){
+ Scene.gust(1);const m=$('main');m.classList.add('blow');clearTimeout(swapTimer);
+ swapTimer=setTimeout(()=>{fn();m.classList.remove('blow')},matchMedia('(prefers-reduced-motion: reduce)').matches?0:380);
+}
+
+/* ---- tampilan ---- */
+function shell(){
+ document.documentElement.lang=lang;
+ $('#top').innerHTML=`<a class="brand" href="#home">🌾 HitungCuan</a><button id="goHome">${t('dash')}</button>
+ <select id="lang" aria-label="${t('lang')}">${Object.keys(I18N).map(k=>`<option value="${k}" ${k===lang?'selected':''}>${I18N[k][0]}</option>`).join('')}</select>
+ <select id="zone" aria-label="${t('zone')}">${Object.keys(ZONES).map(k=>`<option value="${k}" ${k===zone?'selected':''}>${zoneName(k)}</option>`).join('')}</select>
+ <button id="ui" aria-label="${t('theme')}" title="${t('theme')}">${{auto:'🌗 Auto',light:'☀️',dark:'🌙'}[uiMode]}</button>`;
+ $('#hero').innerHTML=`<div class="clock" id="clock"></div><div id="zlabel"></div><h1>${t('tag')}</h1>
+ <div class="preview"><label for="slide">${t('preview')}</label><input id="slide" type="range" min="0" max="23.75" step="0.25"><button id="real">${t('now')}</button></div>`;
+ $('#goHome').onclick=()=>go('home');
+ $('#lang').onchange=e=>{lang=e.target.value;store.set('lang',lang);Scene.gust(.6);shell();render();chatShell()};
+ $('#zone').onchange=e=>{const v=e.target.value;blow(()=>{zone=v;preview=null;store.set('zone',v);tick()})};
+ $('#ui').onclick=()=>{uiMode={auto:'light',light:'dark',dark:'auto'}[uiMode];store.set('ui',uiMode);shell()};
+ $('#slide').oninput=e=>{preview=Number(e.target.value);tick()};
+ $('#slide').onchange=()=>Scene.gust(.8);
+ $('#real').onclick=()=>blow(()=>{preview=null;tick()});
+ tick();contact();
+}
+const TOOLS=[['biz','🏪','cbiz','bizd'],['farm','🌾','cfarm','farmd']];
+function go(v){if(location.hash.slice(1)===v){Scene.gust(.7);$('main').scrollIntoView()}else location.hash=v}
+function render(){
+ view=['biz','farm'].includes(location.hash.slice(1))?location.hash.slice(1):'home';
+ if(view==='home')home();else{S=clean(view,store.get(view));view==='biz'?biz():farm()}
+}
+function home(){
+ $('main').innerHTML=`<section class="panel"><div class="row"><input id="search" type="search" placeholder="${t('search')} ( / )" aria-label="${t('search')}" value="${esc(query)}"></div>
+ <div class="row" id="chips" style="margin-top:10px"></div></section><div class="grid" id="cards"></div>
+ <section class="panel"><h2>${t('team')}</h2><p class="muted">${t('teamNote')}</p><div class="team" id="team" style="margin-top:12px"></div></section>
+ <section class="panel"><h2>${t('faq')}</h2><details><summary>${t('q1')}</summary><p>${t('a1')}</p></details><details><summary>${t('q2')}</summary><p>${t('a2')}</p></details></section>`;
+ const list=()=>{
+  $('#chips').innerHTML=['all','cbiz','cfarm'].map(k=>`<button data-cat="${k}" aria-pressed="${cat===k}">${t(k)}</button>`).join('');
+  const found=TOOLS.filter(x=>(cat==='all'||cat===x[2])&&(t(x[0])+' '+t(x[3])).toLowerCase().includes(query.toLowerCase()));
+  $('#cards').innerHTML=found.map(([id,i,,d])=>`<article class="card"><span class="ico">${i}</span><h3>${t(id)}</h3><p class="muted">${t(d)}</p><button class="primary" data-open="${id}">${t('open')} →</button></article>`).join('')||`<p class="panel">${t('empty')}</p>`;
+ };
+ $('#search').oninput=e=>{query=e.target.value;list()};
+ $('#chips').onclick=e=>{if(e.target.dataset.cat){cat=e.target.dataset.cat;Scene.gust(.6);list()}};
+ $('#cards').onclick=e=>{if(e.target.dataset.open)go(e.target.dataset.open)};
+ list();team();
+}
+function team(){
+ const saved=store.get('team',[]);
+ $('#team').innerHTML=CONFIG.team.map((m,i)=>{const s={...m,...saved[i]};const src=/^(data:image\/|[\w./-]+\.(jpe?g|png|webp)$)/i.test(s.photo)?s.photo:'';
+ return `<div class="person"><label class="photo">${src?`<img src="${esc(src)}" alt="${esc(s.name)}">`:'👤'}<input type="file" accept="image/*" data-photo="${i}" aria-label="${t('team')} ${i+1}"></label>
+ <input type="text" data-m="${i}" data-f="name" value="${esc(s.name)}" placeholder="${t('name')} ${i+1}" aria-label="${t('name')} ${i+1}">
+ <input type="text" data-m="${i}" data-f="role" value="${esc(s.role)}" placeholder="${t('role')}" aria-label="${t('role')} ${i+1}"></div>`}).join('');
+ const save=(i,f,v)=>{const a=store.get('team',[]);for(let k=0;k<4;k++)a[k]=a[k]||{};a[i][f]=v;store.set('team',a)};
+ $('#team').oninput=e=>{const {m,f}=e.target.dataset;if(f)save(m,f,e.target.value)};
+ $('#team').onchange=e=>{const i=e.target.dataset.photo,file=e.target.files?.[0];if(i===undefined||!file)return;
+  const img=new Image(),url=URL.createObjectURL(file);
+  img.onload=()=>{const cv=document.createElement('canvas'),s=Math.min(img.width,img.height);cv.width=cv.height=320;
+   cv.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,320,320);const data=cv.toDataURL('image/jpeg',.85);URL.revokeObjectURL(url);
+   save(i,'photo',data);const box=e.target.parentElement;box.querySelector('img')?.remove();[...box.childNodes].forEach(n=>n.nodeType===3&&n.remove());
+   const el=new Image();el.src=data;el.alt='';box.prepend(el)};
+  img.onerror=()=>{URL.revokeObjectURL(url);e.target.parentElement.title=t('badFile')};img.src=url};
+}
+const field=(label,attr,value,type='number')=>`<label>${label}<input ${type==='number'?'type="number" min="0" step="any" inputmode="decimal"':'type="text"'} ${attr} value="${esc(value)}"></label>`;
+const stat=(l,v,c='')=>`<div><span class="muted">${l}</span><b class="${c}">${v}</b></div>`;
+const head=id=>`<section class="panel"><div class="row"><button data-act="back">← ${t('back')}</button><button data-act="export">${t('export')}</button>
+ <label class="row">${t('import')}<input type="file" accept=".json" id="imp" style="width:auto;max-width:230px"></label><button data-act="reset">${t('reset')}</button></div>
+ <h2 style="margin-top:12px">${t(id)}</h2><p class="muted">${t('note')}</p><p id="err" class="bad" role="alert"></p></section>`;
+function biz(){
+ const p=S.places[S.loc];
+ $('main').innerHTML=head('biz')+`<section class="panel"><h2>${t('items')}</h2>${S.items.map((it,i)=>`<div class="line fields">
+ ${field(t('item'),`data-l="items" data-i="${i}" data-k="name"`,it.name,'text')}${['qty','price','cost'].map(k=>field(t(k),`data-l="items" data-i="${i}" data-k="${k}"`,it[k])).join('')}
+ <button data-act="del" data-l="items" data-i="${i}">✕ ${t('remove')}</button></div>`).join('')}
+ <button class="primary" data-act="addItem" style="margin-top:12px">＋ ${t('addItem')}</button></section>
+ <section class="panel"><h2>${t('vars')}</h2>${S.vars.map((v,i)=>`<div class="line fields">
+ ${field(t('vname'),`data-l="vars" data-i="${i}" data-k="name"`,v.name,'text')}${field(t('amount'),`data-l="vars" data-i="${i}" data-k="amount"`,v.amount)}
+ <label>${t('type')}<select data-l="vars" data-i="${i}" data-k="type">${['tMonth','tUnit','tPct','tOnce'].map(k=>`<option value="${k}" ${v.type===k?'selected':''}>${t(k)}</option>`).join('')}</select></label>
+ <button data-act="del" data-l="vars" data-i="${i}">✕ ${t('remove')}</button></div>`).join('')}
+ <button class="primary" data-act="addVar" style="margin-top:12px">＋ ${t('addVar')}</button></section>
+ <section class="panel"><h2>📍 ${t('loc')}</h2><p class="muted">${t('locNote')}</p>
+ <div class="row" style="margin:10px 0">${Object.keys(PRESETS).map(k=>`<button data-act="loc" data-v="${k}" aria-pressed="${k===S.loc}">${t(k)}</button>`).join('')}</div>
+ <div class="fields">${['demand','rent','util','wage','other','setup'].map(k=>field(t(k),`data-p="${k}"`,p[k])).join('')}</div></section>
+ <section class="panel" aria-live="polite"><h2>${t('summary')}: ${t(S.loc)}</h2><div class="stats" id="out"></div></section>
+ <section class="panel"><h2>${t('compare')}</h2><div class="scroll"><table><thead><tr>${['location','revenue','profit','capital','payback'].map(k=>`<th>${t(k)}</th>`).join('')}</tr></thead><tbody id="cmp"></tbody></table></div></section>`;
+ results();
+}
+function farm(){
+ $('main').innerHTML=head('farm')+`<section class="panel"><div class="fields">${field(t('area'),'data-k="area"',S.area)}${field(t('areaCost'),'data-k="areaCost"',S.areaCost)}</div></section>
+ <section class="panel">${S.rows.map((r,i)=>`<div class="line fields">${field(t('item'),`data-l="rows" data-i="${i}" data-k="name"`,r.name,'text')}${field(t('stock'),`data-l="rows" data-i="${i}" data-k="stock"`,r.stock)}${field(t('unitPrice'),`data-l="rows" data-i="${i}" data-k="price"`,r.price)}
+ <button data-act="del" data-l="rows" data-i="${i}">✕ ${t('remove')}</button></div>`).join('')}<button class="primary" data-act="addRow" style="margin-top:12px">＋ ${t('addItem')}</button></section>
+ <section class="panel" aria-live="polite"><h2>${t('summary')}</h2><div class="stats" id="out"></div></section>`;
+ results();
+}
+function results(){
+ const months=r=>r.payback===null?t('never'):r.payback.toLocaleString(LOCALE[lang],{maximumFractionDigits:1})+' '+t('months');
+ const sign=n=>n<0?'bad':'good';
+ if(view==='biz'){
+  const r=simulate(S,S.loc);
+  $('#out').innerHTML=stat(t('revenue'),money(r.revenue))+stat(t('cogs'),money(r.cogs))+stat(t('opex'),money(r.opex))+stat(t('profit'),money(r.profit),sign(r.profit))+
+   stat(t('margin'),r.margin.toFixed(1)+'%',sign(r.profit))+stat(t('capital'),money(r.capital))+stat(t('bep'),r.bep===null?t('never'):money(r.bep))+stat(t('payback'),months(r));
+  $('#cmp').innerHTML=Object.keys(PRESETS).map(k=>{const x=simulate(S,k);return `<tr class="${k===S.loc?'sel':''}"><td>${t(k)}</td><td>${money(x.revenue)}</td><td class="${sign(x.profit)}">${money(x.profit)}</td><td>${money(x.capital)}</td><td>${months(x)}</td></tr>`}).join('');
+ }else{
+  const cost=num(S.area)*num(S.areaCost),rev=S.rows.reduce((a,r)=>a+num(r.stock)*num(r.price),0),pr=rev-cost;
+  $('#out').innerHTML=stat(t('totalCost'),money(cost))+stat(t('totalRev'),money(rev))+stat(t('profit'),money(pr),sign(pr))+stat(t('margin'),(rev?pr/rev*100:0).toFixed(1)+'%',sign(pr));
+ }
+}
+function onEdit(e){
+ const d=e.target.dataset;if(view==='home'||(!d.k&&!d.p))return;
+ if(d.p)S.places[S.loc][d.p]=e.target.value;else if(d.l)S[d.l][d.i][d.k]=e.target.value;else S[d.k]=e.target.value;
+ store.set(view,S);results();
+}
+async function exportFile(){
+ const filename=view+'.json',data=JSON.stringify(S,null,1);
+ if(window.claude?.use){const dl=await window.claude.use('downloads');if(dl){try{await dl.save({filename,data})}catch(e){if(e.code!=='declined')$('#err').textContent=e.code}return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function onClick(e){
+ const b=e.target.closest('[data-act]');if(!b||view==='home')return;
+ const a=b.dataset.act,save=()=>{store.set(view,S);Scene.gust(.6);view==='biz'?biz():farm()};
+ if(a==='back')go('home');
+ else if(a==='export')exportFile();
+ else if(a==='reset'){if(b.dataset.armed){store.set(view,null);blow(render)}else{b.dataset.armed=1;b.textContent=t('confirm');b.classList.add('primary');setTimeout(()=>{delete b.dataset.armed;b.textContent=t('reset');b.classList.remove('primary')},3500)}}
+ else if(a==='addItem'){S.items.push({name:'',qty:'',price:'',cost:''});save()}
+ else if(a==='addVar'){S.vars.push({name:'',amount:'',type:'tMonth'});save()}
+ else if(a==='addRow'){S.rows.push({name:'',stock:'',price:''});save()}
+ else if(a==='del'){S[b.dataset.l].splice(Number(b.dataset.i),1);save()}
+ else if(a==='loc'){const y=scrollY,v=b.dataset.v;blow(()=>{S.loc=v;store.set(view,S);biz();scrollTo(0,y)})}
+}
+function contact(){
+ const wa=CONFIG.whatsapp.replace(/\D/g,''),mail=CONFIG.email;
+ const row=(label,value,href)=>`<div class="row"><b>${label}:</b>${value?`<a class="val" href="${esc(href)}" target="_blank" rel="noopener">${esc(value)}</a><button data-copy="${esc(value)}">${t('copy')}</button>`:`<span class="muted">${t('unset')}</span>`}</div>`;
+ $('#contact').innerHTML=`<h2>${t('contact')}</h2><div style="display:grid;gap:8px">${row('💬 WhatsApp',wa&&'+'+wa,'https://wa.me/'+wa)}${row('✉️ Email',mail,'mailto:'+mail)}</div>`;
+ $('#contact').onclick=async e=>{const v=e.target.dataset.copy;if(!v)return;try{await navigator.clipboard.writeText(v);e.target.textContent=t('copied')}catch{getSelection().selectAllChildren(e.target.previousElementSibling)}};
+}
+
+/* ---- konsultan tani ---- */
+const GUIDE=[
+ [/padi|rice|sawah|gabah/i,'🌾 Padi: pakai benih bersertifikat, atur jarak tanam (misalnya jajar legowo), dan lakukan pengairan berselang. Sesuaikan dosis pupuk dengan hasil uji tanah atau saran PPL setempat.','🌾 Rice: use certified seed, space plants well and alternate wetting and drying. Base fertiliser rates on a soil test or local extension advice.'],
+ [/pupuk|fertil|kompos|compost/i,'🌱 Pemupukan: ingat 4 tepat, yaitu jenis, dosis, waktu, dan cara. Kompos matang membantu struktur tanah. Uji tanah dulu supaya tidak boros.','🌱 Fertiliser: right source, rate, time and place. Mature compost improves soil structure. Test the soil first.'],
+ [/hama|penyakit|pest|disease|wereng|ulat/i,'🐛 Hama: amati tanaman rutin, kenali jenis hamanya, jaga kebersihan lahan, manfaatkan musuh alami. Pestisida jadi pilihan terakhir dan ikuti label.','🐛 Pests: scout regularly, identify the pest, keep the field clean and protect natural enemies. Use pesticide last and follow the label.'],
+ [/hidroponik|hydroponic/i,'💧 Hidroponik: mulai dari sayuran daun seperti selada atau kangkung. Pantau pH (sekitar 5,5–6,5), kepekatan nutrisi, dan cahaya.','💧 Hydroponics: start with leafy greens. Watch pH (about 5.5–6.5), nutrient strength and light.'],
+ [/cabai|cabe|chili|chilli|tomat|tomato/i,'🌶️ Cabai dan tomat: perlu drainase baik, mulsa, ajir, serta penyiraman teratur. Cabut tanaman yang bergejala virus.','🌶️ Chilli and tomato: need drainage, mulch, stakes and steady watering. Remove virus-infected plants.'],
+ [/panen|harvest|simpan|storage/i,'🧺 Pascapanen: panen saat matang tepat, hindari memar, sortir, dan simpan di tempat teduh berventilasi.','🧺 Post-harvest: pick at the right maturity, avoid bruising, grade and keep in shade with airflow.'],
+ [/jual|pasar|harga|market|sell|modal|usaha|business/i,'💰 Pemasaran: hitung biaya per unit dulu, bandingkan harga di beberapa saluran, dan coba skala kecil. Kalkulator Usaha di web ini bisa membantu!','💰 Marketing: know your unit cost, compare sales channels and test small first. The Business Calculator here can help!'],
+ [/tanah|soil|\bph\b/i,'🪴 Tanah: banyak tanaman cocok di pH sekitar 5,5–7. Kapur membantu tanah masam; dosisnya ditentukan dari uji tanah.','🪴 Soil: many crops suit pH 5.5–7. Lime helps acid soil; set the rate from a soil test.']
+];
+function guide(q){
+ const g=GUIDE.find(x=>x[0].test(q)),id=lang==='id'||lang==='ms';
+ return g?g[id?1:2]:id?'😊 Topik panduan saya: padi, pupuk, hama, hidroponik, cabai, pascapanen, pemasaran, dan tanah. Coba salah satu, ya! Untuk kasus khusus, tanyakan ke penyuluh pertanian (PPL).':'😊 My guide topics: rice, fertiliser, pests, hydroponics, chilli, post-harvest, marketing and soil. Try one! For specific cases ask a local extension officer.';
+}
+let sample=null,turns=[],busy=false;
+if(window.claude?.use)window.claude.use('sample').then(s=>{sample=s;mode()});
+function mode(){const m=$('#mode');if(m)m.textContent=t(sample?'online':'offline')}
+function bubble(text,me){const d=document.createElement('div');d.className='msg'+(me?' me':'');d.textContent=text;$('#log').append(d);$('#log').scrollTop=1e9;return d}
+function chatShell(){
+ $('#fab').innerHTML='🧑‍🌾 '+t('consult');
+ $('#chat').innerHTML=`<div class="chead"><span style="font-size:1.7rem">🧑‍🌾</span><div><b>Tani Ceria</b><small id="mode"></small></div><button id="close" aria-label="✕">✕</button></div>
+ <div id="log" aria-live="polite"></div><form id="ask"><input id="q" autocomplete="off" maxlength="600" placeholder="${t('ask')}" aria-label="${t('ask')}"><button class="primary">${t('send')}</button></form>`;
+ mode();bubble(t('hello'));turns.forEach(m=>bubble(m.content,m.role==='user'));
+ $('#close').onclick=()=>{$('#chat').hidden=true;$('#fab').focus()};
+ $('#ask').onsubmit=async e=>{
+  e.preventDefault();const q=$('#q').value.trim();if(!q||busy)return;
+  busy=true;$('#q').value='';bubble(q,true);const out=bubble(t('thinking'));const msg={role:'user',content:q};
+  if(sample){
+   const rules=`You are "Tani Ceria", a cheerful and informative agriculture consultant on a farm business website. Answer in ${I18N[lang][0]} (unless the user writes in another language). Plain text, no markdown, under 170 words, warm, a few emojis. Only discuss farming and agribusiness; gently redirect other topics. Ask for crop and location when they matter. Say when you are unsure. Never invent current prices. For pesticides, tell them to follow the label and consult a local extension officer.`;
+   try{const r=await sample([{role:'user',content:rules},...turns.slice(-10),msg],{modelTier:'quick',cache:false,onText:({text})=>{out.textContent=text;$('#log').scrollTop=1e9}});
+    out.textContent=r.text;turns.push(msg,{role:'assistant',content:r.text})}
+   catch(err){
+    if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(err.code)){sample=null;mode();const a=guide(q);out.textContent=a;turns.push(msg,{role:'assistant',content:a})}
+    else out.textContent=t('fail')}
+  }else{const a=guide(q);out.textContent=a;turns.push(msg,{role:'assistant',content:a})}
+  busy=false;$('#log').scrollTop=1e9;
+ };
+}
+$('#fab').onclick=()=>{const c=$('#chat');c.hidden=!c.hidden;Scene.gust(.5);if(!c.hidden)$('#q').focus()};
+$('main').addEventListener('input',onEdit);
+$('main').addEventListener('click',onClick);
+$('main').addEventListener('change',async e=>{
+ if(e.target.id!=='imp')return;
+ try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(view==='biz'?d.items:d.rows))throw 0;store.set(view,clean(view,d));blow(render)}
+ catch{$('#err').textContent=t('badFile')}
+});
+addEventListener('hashchange',()=>blow(()=>{render();$('main').scrollIntoView()}));
+addEventListener('keydown',e=>{
+ if(e.key==='Escape')$('#chat').hidden=true;
+ if(e.key!=='/'||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
+ e.preventDefault();if(view!=='home'){location.hash='home';setTimeout(()=>$('#search')?.focus(),500)}else $('#search').focus();
+});
+
+shell();render();chatShell();Scene.start();setInterval(tick,5000);
+</script>
+</body>
+</html>
