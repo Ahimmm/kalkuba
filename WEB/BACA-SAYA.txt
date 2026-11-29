@@ -1,0 +1,13 @@
+HITUNGCUAN TANI - cara memakai
+1. Ubah nomor WhatsApp, email, dan tim di assets/config.js. Pengunjung tidak bisa mengubahnya.
+2. Foto tim: buat folder foto/, isi PNG latar transparan, lalu tulis photo:'foto/orang1.png'.
+3. Font Squeeze: jika Anda punya lisensinya, taruh file di fonts/squeeze.woff2.
+   Tanpa file itu, website memakai Sofia Sans Condensed (gratis).
+4. Upload ke Cloudflare Pages. Alamat sub halaman menjadi /personbehind, /usaha, /tanaman, dan seterusnya.
+   Alamat www.hitungcuan.com hanya berlaku bila Anda memiliki domain itu dan menghubungkannya.
+5. Konsultasi AI: folder functions/ hanya aktif bila di-deploy lewat Git atau Wrangler
+   (unggah seret-dan-lepas di dashboard tidak menjalankan functions). Tambahkan Secret
+   ANTHROPIC_API_KEY. API berbayar: pasang batas belanja dan Rate Limiting untuk /api/konsultasi.
+   Tanpa itu, konsultan berjalan dalam mode panduan.
+6. Ramalan cuaca dari Open-Meteo.com (gratis untuk penggunaan non-komersial, CC BY 4.0).
+   Untuk situs komersial, cek ketentuan mereka.
